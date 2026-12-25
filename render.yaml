@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: job-assistant-demo
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: DEMO_MODE
+        value: "true"
+      - key: DATA_DIR
+        value: /app/data_demo
+      - key: PYTHONUNBUFFERED
+        value: "1"

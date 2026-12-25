@@ -1,0 +1,35 @@
+# Python
+backend/.venv/
+backend/**/__pycache__/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+
+# Node / Vite
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Local runtime data & secrets (SSOT)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/backups/
+data/resume_files/
+data/tailored_exports/
+data/*.docx
+data/*.pdf
+data/boss_chrome_profile/
+data/workbench_chrome_app/
+data/workbench.pid
+data/workbench.log
+data_demo/
+.env
+.env.local
+
+# Logs & OS & IDE
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
