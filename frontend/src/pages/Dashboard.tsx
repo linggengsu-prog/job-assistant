@@ -83,6 +83,9 @@ export function Dashboard({
   const [syncingKb, setSyncingKb] = useState(false)
   const [dailyNotice, setDailyNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [copiedDailyPrompt, setCopiedDailyPrompt] = useState(false)
+  const [recalibrating, setRecalibrating] = useState(false)
+  const [recalibrateNotice, setRecalibrateNotice] = useState<string | null>(null)
+  const [copiedColdStart, setCopiedColdStart] = useState(false)
   const catchupAttemptedRef = useRef(false)
 
   const load = useCallback(async () => {
@@ -144,8 +147,8 @@ export function Dashboard({
       const updated = await api.updateAutoCollect({
         enabled: autoCfg.enabled,
         interval_min: 120,
-        per_run: 5,
-        daily_cap: 15,
+        per_run: 15,
+        daily_cap: 45,
         start_hour: 9,
         end_hour: 21,
         keywords: kws,
@@ -153,7 +156,7 @@ export function Dashboard({
       setAutoCfg(updated)
       setAutoNotice({
         type: 'ok',
-        text: '已一键套用保守安全值：每 120 分钟 / 单轮 5 条 / 每日上限 15 条 / 09:00–21:00',
+        text: '已一键套用零浪费稳态值：每 120 分钟 / 整页 15 条 / 每日上限 45 条 / 09:00–21:00',
       })
     } catch (e) {
       setAutoNotice({
@@ -257,6 +260,34 @@ export function Dashboard({
       })
     } finally {
       setRunningDaily(false)
+    }
+  }
+
+  const handleQuickRecalibrate = async () => {
+    setRecalibrating(true)
+    setRecalibrateNotice(null)
+    try {
+      const res = await api.runRecalibrate({ sync_resume_hash: true, bump_version: true })
+      setRecalibrateNotice(
+        `二次校对完成（v${res.old_version} → v${res.new_version}）：新进池 +${res.diff.newly_qualified_count} / 新排除 -${res.diff.newly_filtered_count}，已同步最新简历内容哈希。`
+      )
+      void load()
+    } catch (e) {
+      setRecalibrateNotice(e instanceof Error ? e.message : '二次校对失败')
+    } finally {
+      setRecalibrating(false)
+    }
+  }
+
+  const handleCopyColdStartPrompt = async () => {
+    const prompt = data?.workspace_health?.agent_cold_start_prompt
+    if (!prompt) return
+    try {
+      await navigator.clipboard.writeText(prompt)
+      setCopiedColdStart(true)
+      window.setTimeout(() => setCopiedColdStart(false), 2000)
+    } catch {
+      // ignore
     }
   }
 
@@ -496,6 +527,62 @@ export function Dashboard({
         </div>
       )}
 
+      {/* V2.3 简历变动漂移提醒横幅 */}
+      {data?.workspace_health?.resume_drifted && (
+        <div
+          className="p-4 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm"
+          style={{
+            backgroundColor: 'var(--warn-soft)',
+            borderColor: 'rgba(245,158,11,0.45)',
+            color: 'var(--warn)',
+          }}
+        >
+          <div className="flex items-start gap-2.5">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <div>
+              <div className="font-semibold">
+                检测到绑定的简历已更新（内容哈希变动 {data.workspace_health.resume_hash_indexed} → {data.workspace_health.resume_hash_current}）
+              </div>
+              <div className="text-xs opacity-90 mt-0.5">
+                当前有 {data.workspace_health.stale_analyses_count} 条历史分析基于旧版简历生成。建议立即执行 1 秒本地二次校对，刷新全库排雷与技能覆盖度。
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              disabled={recalibrating}
+              onClick={() => void handleQuickRecalibrate()}
+              className="px-3.5 py-2 rounded-md text-xs font-medium cursor-pointer disabled:opacity-60"
+              style={{ backgroundColor: 'var(--warn)', color: '#111827' }}
+            >
+              {recalibrating ? '校对中...' : '一键二次校对'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('analysis')}
+              className="px-3 py-2 rounded-md border text-xs font-medium cursor-pointer"
+              style={{ borderColor: 'rgba(245,158,11,0.45)', color: 'var(--warn)' }}
+            >
+              查看详情
+            </button>
+          </div>
+        </div>
+      )}
+
+      {recalibrateNotice && (
+        <div
+          className="p-3 rounded-lg border text-xs"
+          style={{
+            backgroundColor: 'var(--accent-soft)',
+            borderColor: 'var(--accent-border)',
+            color: 'var(--accent)',
+          }}
+        >
+          {recalibrateNotice}
+        </div>
+      )}
+
       {/* 核心遥测指标 */}
       <section className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3.5">
         {cards.map(({ label, value, hint, icon: Icon, color, target }) => (
@@ -518,6 +605,82 @@ export function Dashboard({
           </button>
         ))}
       </section>
+
+      {/* V2.3 冷启动补样向导（精选池不足 15 个时弹出） */}
+      {data?.workspace_health?.needs_cold_start && (
+        <section
+          className="panel-card rounded-lg p-5 space-y-3"
+          style={{ borderColor: 'var(--accent-border)' }}
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base font-semibold flex items-center gap-2">
+                <Sparkles className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+                <span>冷启动快速补样向导</span>
+                <span
+                  className="px-2 py-0.5 rounded text-[11px] font-mono-num border"
+                  style={{
+                    backgroundColor: 'var(--warn-soft)',
+                    borderColor: 'rgba(245,158,11,0.4)',
+                    color: 'var(--warn)',
+                  }}
+                >
+                  当前精选池 {data.workspace_health.qualified_count + data.workspace_health.manual_rescued_count} / 目标 {data.workspace_health.cold_start_threshold}+
+                </span>
+              </h2>
+              <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
+                换简历或刚起步样本较少时，无需苦等风控低频爬虫——可通过以下 3 条零风控快车道 2 分钟扩充 20–50 个真实岗位：
+              </p>
+            </div>
+            <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <button
+                type="button"
+                onClick={() => onNavigate('search')}
+                className="px-3.5 py-2 rounded-md text-xs font-medium cursor-pointer"
+                style={{ backgroundColor: 'var(--accent)', color: '#04120c' }}
+              >
+                去批量粘贴 / 导入 Excel
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyColdStartPrompt()}
+                className="px-3 py-2 rounded-md border text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                style={{
+                  borderColor: 'var(--accent-border)',
+                  color: 'var(--accent)',
+                  backgroundColor: 'var(--accent-soft)',
+                }}
+              >
+                {copiedColdStart ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedColdStart ? '已复制公网补样指令' : '复制 Agent 公网补样指令'}</span>
+              </button>
+            </div>
+          </div>
+
+          {data.workspace_health.boss_search_links.length > 0 && (
+            <div className="flex items-center gap-2 flex-wrap text-xs pt-1">
+              <span style={{ color: 'var(--text-muted)' }}>直达 BOSS 搜索页（打开后 Ctrl+A 复制整页回工作台批量拆解）：</span>
+              {data.workspace_health.boss_search_links.map((lnk) => (
+                <a
+                  key={lnk.keyword}
+                  href={lnk.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-2.5 py-1 rounded border inline-flex items-center gap-1 hover:border-[var(--accent-border)]"
+                  style={{
+                    backgroundColor: 'var(--bg-surface-elevated)',
+                    borderColor: 'var(--border-default)',
+                    color: 'var(--info)',
+                  }}
+                >
+                  <span>{lnk.keyword} · {lnk.city}</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
 
       {/* 主页直达：BOSS 扫码登录 + 安全低频自动扩样器 */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
@@ -727,7 +890,7 @@ export function Dashboard({
                       backgroundColor: 'var(--accent-soft)',
                     }}
                   >
-                    一键套用保守值
+                    一键套用零浪费稳态值
                   </button>
                 )}
               </div>
@@ -753,7 +916,7 @@ export function Dashboard({
                   <input
                     type="number"
                     min={1}
-                    max={10}
+                    max={30}
                     value={autoCfg.per_run}
                     onChange={(e) =>
                       setAutoCfg({ ...autoCfg, per_run: Number(e.target.value) })
@@ -766,7 +929,7 @@ export function Dashboard({
                   <input
                     type="number"
                     min={5}
-                    max={40}
+                    max={120}
                     value={autoCfg.daily_cap}
                     onChange={(e) =>
                       setAutoCfg({ ...autoCfg, daily_cap: Number(e.target.value) })

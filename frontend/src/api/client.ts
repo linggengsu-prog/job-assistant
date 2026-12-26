@@ -323,6 +323,98 @@ export interface OverviewAnalytics {
   top_picks: TopPickItem[]
 }
 
+export interface WorkspaceHealth {
+  persona_id: number | null
+  persona_name: string
+  persona_version?: number
+  resume_id: number | null
+  resume_name?: string
+  resume_drifted: boolean
+  resume_hash_current: string
+  resume_hash_indexed: string
+  total_jobs: number
+  qualified_count: number
+  filtered_count: number
+  manual_rescued_count: number
+  analyzed_count: number
+  stale_analyses_count: number
+  needs_cold_start: boolean
+  cold_start_threshold: number
+  boss_search_links: Array<{ keyword: string; city: string; url: string }>
+  agent_cold_start_prompt: string
+}
+
+export interface BossListParsedItem {
+  title: string
+  company_name: string
+  salary_raw: string
+  city: string
+  district: string
+  experience: string
+  education: string
+  company_scale: string
+  company_industry: string
+  company_stage: string
+  welfare_tags: string[]
+  hr_name: string
+  hr_title: string
+  hr_active_status: string
+  jd_text: string
+  source_tag?: string
+}
+
+export interface BatchIngestResult {
+  total: number
+  new_count: number
+  updated_count: number
+  skipped_count: number
+  job_ids: number[]
+  errors: string[]
+  parsed_count?: number
+  skipped_blocks?: number
+  filename?: string
+  mapped_fields?: Record<string, string>
+  skipped_rows?: number
+}
+
+export interface RecalibrateRunResult {
+  persona_id: number
+  persona_name: string
+  old_version: number
+  new_version: number
+  resume_hash_changed: boolean
+  synced_resume_hash: string
+  rescreen_counts: {
+    total: number
+    qualified: number
+    filtered: number
+    manual_rescued: number
+    persona_id: number
+  }
+  diff: {
+    newly_qualified_count: number
+    newly_filtered_count: number
+    kept_qualified_count: number
+    kept_filtered_count: number
+    newly_qualified: Array<{ id: number; title: string; company: string; salary: string }>
+    newly_filtered: Array<{ id: number; title: string; company: string; salary: string; reason: string }>
+  }
+  skill_tokens_count: number
+  skill_tokens_sample: string[]
+  coverage_board: Array<{
+    job_id: number
+    title: string
+    company: string
+    salary_raw: string
+    has_full_jd: boolean
+    coverage_pct: number
+    matched_skills: string[]
+    missing_jd_terms: string[]
+  }>
+  agent_re_eval_prompt: string
+  workspace_health: WorkspaceHealth
+}
+
 export interface OverviewData {
   total_jobs: number
   qualified_jobs: number
@@ -358,6 +450,7 @@ export interface OverviewData {
     profile_version: number
   }
   recent_tasks: TaskItem[]
+  workspace_health?: WorkspaceHealth
 }
 
 export type JobActionStatus = 'none' | 'favorite' | 'ignored' | 'pending_analysis'
@@ -530,6 +623,7 @@ export interface PersonaItem {
   major_category: 'media_biz' | 'engineering' | 'tech' | 'general'
   custom_red_flags: string[]
   persona_version: number
+  source_resume_hash?: string
   source_engine: string
   is_active: boolean
   created_at: string | null
@@ -918,6 +1012,54 @@ export const api = {
     }>('/api/jobs/import-paste', {
       method: 'POST',
       body: JSON.stringify({ raw_text, source_url }),
+    }).then((r) => r.data),
+  previewBossListPaste: (raw_text: string, default_city = '') =>
+    request<{
+      items: BossListParsedItem[]
+      parsed_count: number
+      skipped_blocks: number
+    }>('/api/jobs/import-list-preview', {
+      method: 'POST',
+      body: JSON.stringify({ raw_text, default_city }),
+    }).then((r) => r.data),
+  importBossListPaste: (raw_text: string, default_city = '', source_platform = 'zhipin') =>
+    request<BatchIngestResult>('/api/jobs/import-list', {
+      method: 'POST',
+      body: JSON.stringify({ raw_text, default_city, source_platform }),
+    }).then((r) => r.data),
+  importJobsTable: async (file: File, defaultCity = '', defaultPlatform = 'manual_table') => {
+    const fd = new FormData()
+    fd.append('file', file)
+    if (defaultCity.trim()) fd.append('default_city', defaultCity.trim())
+    if (defaultPlatform.trim()) fd.append('default_platform', defaultPlatform.trim())
+    const res = await fetch('/api/jobs/import-table', { method: 'POST', body: fd })
+    const json = (await res.json().catch(() => null)) as ApiEnvelope<BatchIngestResult> | null
+    if (!res.ok || !json || !json.ok) {
+      throw new ApiError(
+        json?.error?.code ?? `HTTP_${res.status}`,
+        json?.error?.message ?? '导入表格失败',
+        res.status
+      )
+    }
+    return json.data
+  },
+  getJobsImportTemplateUrl: () => '/api/jobs/import-template.csv',
+  getRecalibrateStatus: (personaId?: number | null) =>
+    request<WorkspaceHealth>(
+      personaId ? `/api/recalibrate/status?persona_id=${personaId}` : '/api/recalibrate/status'
+    ).then((r) => r.data),
+  runRecalibrate: (payload?: {
+    persona_id?: number | null
+    sync_resume_hash?: boolean
+    bump_version?: boolean
+  }) =>
+    request<RecalibrateRunResult>('/api/recalibrate/run', {
+      method: 'POST',
+      body: JSON.stringify({
+        persona_id: payload?.persona_id ?? null,
+        sync_resume_hash: payload?.sync_resume_hash ?? true,
+        bump_version: payload?.bump_version ?? true,
+      }),
     }).then((r) => r.data),
   startBossSearch: (payload: BossSearchPayload) =>
     request<TaskItem>('/api/jobs/search', {

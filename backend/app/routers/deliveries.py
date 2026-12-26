@@ -214,7 +214,17 @@ def list_deliveries(
         if status and status != "all"
         else all_rows
     )
-    risk = read_risk_lock_state()
+    risk = (
+        {
+            "risk_locked": False,
+            "locked_at": None,
+            "reason": None,
+            "platform_code": None,
+            "unlock_command": "",
+        }
+        if settings.demo_mode
+        else read_risk_lock_state()
+    )
     return ok_response(
         {
             "items": [_serialize_delivery(r) for r in visible],
@@ -359,15 +369,16 @@ async def confirm_send_delivery(
     if job is None:
         raise AppError(404, "JOB_NOT_FOUND", "关联岗位不存在")
 
-    # 1. 只读风控锁闸门
-    risk = read_risk_lock_state()
-    if risk.get("risk_locked"):
-        raise AppError(
-            423,
-            "RISK_LOCKED",
-            "检测到 BOSS 环境风险锁未解除，已拦截本次发送；可先点「打开已登录 BOSS 页面」手动沟通或解锁后再试。",
-            details=risk,
-        )
+    # 1. 只读风控锁闸门（云端 Demo 模式模拟发送，不读取本机风控锁）
+    if not settings.demo_mode:
+        risk = read_risk_lock_state()
+        if risk.get("risk_locked"):
+            raise AppError(
+                423,
+                "RISK_LOCKED",
+                "检测到 BOSS 环境风险锁未解除，已拦截本次发送；可先点「打开已登录 BOSS 页面」手动沟通或解锁后再试。",
+                details=risk,
+            )
 
     # 2. 防重复投递幂等闸门
     if not payload.force_resend:

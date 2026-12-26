@@ -3,7 +3,8 @@ from __future__ import annotations
 import json
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
+from fastapi.responses import Response
 from sqlalchemy import desc, or_, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -23,12 +24,19 @@ from app.models import (
     UserProfile,
 )
 from app.schemas import (
+    BossListPasteRequest,
     BossPastePageRequest,
     BossSearchRequest,
     JobActionUpdate,
     JobJdUpdate,
     JobScreenUpdate,
     ok_response,
+)
+from app.services.batch_ingest import (
+    build_csv_template_bytes,
+    ingest_batch_job_dicts,
+    parse_boss_list_page,
+    parse_spreadsheet_jobs,
 )
 from app.services.job_ingest import (
     compute_content_hash,
@@ -431,6 +439,94 @@ def import_pasted_job(
             "parsed": parsed,
             "warnings": parsed.get("warnings") or [],
         }
+    )
+
+
+@router.post("/jobs/import-list-preview")
+def preview_boss_list_paste(payload: BossListPasteRequest) -> dict[str, Any]:
+    """零风控：预览 BOSS 搜索列表页整页粘贴的批量拆解结果（不入库）。"""
+    parsed = parse_boss_list_page(
+        payload.raw_text, default_city=payload.default_city
+    )
+    return ok_response(parsed)
+
+
+@router.post("/jobs/import-list")
+def import_boss_list_paste(
+    payload: BossListPasteRequest, db: Session = Depends(get_db)
+) -> dict[str, Any]:
+    """零风控：将 BOSS 搜索列表页整页粘贴拆解出的 15–30 个岗位一次性去重入库并触发硬排雷。"""
+    parsed = parse_boss_list_page(
+        payload.raw_text, default_city=payload.default_city
+    )
+    items = parsed.get("items") or []
+    if not items:
+        raise AppError(
+            400,
+            "LIST_PARSE_EMPTY",
+            "未识别出有效岗位卡片，请确认复制了 BOSS 搜索结果列表页（含岗位标题、薪资与公司名）",
+        )
+    summary = ingest_batch_job_dicts(
+        db, items, default_platform=payload.source_platform or "zhipin"
+    )
+    return ok_response(
+        {
+            **summary,
+            "parsed_count": parsed.get("parsed_count", 0),
+            "skipped_blocks": parsed.get("skipped_blocks", 0),
+        }
+    )
+
+
+@router.post("/jobs/import-table")
+async def import_jobs_table(
+    file: UploadFile = File(...),
+    default_city: str = Form(default=""),
+    default_platform: str = Form(default="manual_table"),
+    db: Session = Depends(get_db),
+) -> dict[str, Any]:
+    """多渠道导入：支持 .xlsx / .csv / .tsv 表格批量入库（自动表头映射 + 去重 + 当前画像硬排雷）。"""
+    filename = file.filename or "jobs.csv"
+    content = await file.read()
+    try:
+        parsed = parse_spreadsheet_jobs(
+            filename,
+            content,
+            default_city=default_city,
+            default_platform=default_platform,
+        )
+    except ValueError as exc:
+        raise AppError(400, "TABLE_PARSE_ERROR", str(exc)) from exc
+    except Exception as exc:
+        raise AppError(400, "TABLE_PARSE_ERROR", f"表格解析失败：{exc}") from exc
+
+    items = parsed.get("items") or []
+    if not items:
+        raise AppError(400, "TABLE_EMPTY", "表格中没有可导入的有效岗位行")
+
+    summary = ingest_batch_job_dicts(
+        db, items, default_platform=default_platform or "manual_table"
+    )
+    return ok_response(
+        {
+            **summary,
+            "filename": filename,
+            "mapped_fields": parsed.get("mapped_fields") or {},
+            "skipped_rows": parsed.get("skipped_rows", 0),
+        }
+    )
+
+
+@router.get("/jobs/import-template.csv")
+def download_jobs_import_template() -> Response:
+    """下载标准跨平台岗位导入 CSV 模板（UTF-8 BOM，Excel 双击不乱码）。"""
+    data = build_csv_template_bytes()
+    return Response(
+        content=data,
+        media_type="text/csv; charset=utf-8",
+        headers={
+            "Content-Disposition": 'attachment; filename="job_import_template.csv"'
+        },
     )
 
 

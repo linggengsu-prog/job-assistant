@@ -21,8 +21,10 @@ import {
   type CompanyIntelData,
   type PersonaItem,
   type PersonaSettingsPayload,
+  type RecalibrateRunResult,
   type ResumeItem,
   type SimilarJobsDiscoveryData,
+  type WorkspaceHealth,
 } from '../api/client'
 import { CompanyIntelCard } from '../components/CompanyIntelCard'
 import { RequirementMatrixCard } from '../components/RequirementMatrixCard'
@@ -75,6 +77,9 @@ export function AnalysisCenter({
   const [discovery, setDiscovery] = useState<SimilarJobsDiscoveryData | null>(null)
   const [discoveryLoading, setDiscoveryLoading] = useState(false)
   const [applyingFamily, setApplyingFamily] = useState<string | null>(null)
+  const [wsHealth, setWsHealth] = useState<WorkspaceHealth | null>(null)
+  const [recalibrating, setRecalibrating] = useState(false)
+  const [recalibrateResult, setRecalibrateResult] = useState<RecalibrateRunResult | null>(null)
   const [pasteOpen, setPasteOpen] = useState(false)
   const [pasteName, setPasteName] = useState('')
   const [pasteText, setPasteText] = useState('')
@@ -102,16 +107,18 @@ export function AnalysisCenter({
   const loadAll = useCallback(async () => {
     setLoading(true)
     try {
-      const [rs, ps, an, disc] = await Promise.all([
+      const [rs, ps, an, disc, wh] = await Promise.all([
         api.listResumes(),
         api.listPersonas(),
         api.listAnalyses(filterPersonaId),
         api.getSimilarJobsDiscovery().catch(() => null),
+        api.getRecalibrateStatus().catch(() => null),
       ])
       setResumes(rs)
       setPersonas(ps)
       setRecords(an.data)
       if (disc) setDiscovery(disc)
+      if (wh) setWsHealth(wh)
       if (an.data.length > 0) {
         setSelectedId((prev) =>
           prev && an.data.some((x) => x.id === prev) ? prev : an.data[0].id
@@ -321,6 +328,25 @@ export function AnalysisCenter({
     }
   }
 
+  const handleRunRecalibrate = async () => {
+    setRecalibrating(true)
+    setNotice(null)
+    try {
+      const res = await api.runRecalibrate({ sync_resume_hash: true, bump_version: true })
+      setRecalibrateResult(res)
+      setWsHealth(res.workspace_health)
+      showNotice(
+        'ok',
+        `全库二次校对完成（v${res.old_version} → v${res.new_version}）：新进池 +${res.diff.newly_qualified_count} / 新排除 -${res.diff.newly_filtered_count}，已刷新技能覆盖度看板`
+      )
+      onWorkspaceChanged()
+    } catch (err) {
+      showNotice('err', err instanceof Error ? err.message : '二次校对失败')
+    } finally {
+      setRecalibrating(false)
+    }
+  }
+
   const copyPrompt = async () => {
     if (!agentPromptCard) return
     try {
@@ -342,19 +368,40 @@ export function AnalysisCenter({
             先从简历真实经历提炼《优势能力画像》拓宽搜岗方向，再做五维评分与漏斗式公司背调
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void loadAll()}
-          disabled={loading}
-          className="min-h-[38px] px-4 rounded-md border flex items-center gap-1.5 text-sm cursor-pointer self-start sm:self-auto"
-          style={{
-            backgroundColor: 'var(--bg-surface)',
-            borderColor: 'var(--border-default)',
-          }}
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          <span>刷新</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap self-start sm:self-auto">
+          <button
+            type="button"
+            disabled={recalibrating}
+            onClick={() => void handleRunRecalibrate()}
+            className="min-h-[38px] px-4 rounded-md border flex items-center gap-1.5 text-sm font-medium cursor-pointer disabled:opacity-60"
+            style={{
+              backgroundColor: wsHealth?.resume_drifted ? 'var(--warn-soft)' : 'var(--accent-soft)',
+              borderColor: wsHealth?.resume_drifted ? 'rgba(245,158,11,0.45)' : 'var(--accent-border)',
+              color: wsHealth?.resume_drifted ? 'var(--warn)' : 'var(--accent)',
+            }}
+          >
+            <RefreshCw className={`w-4 h-4 ${recalibrating ? 'animate-spin' : ''}`} />
+            <span>{recalibrating ? '校对中...' : '按当前简历二次校对全库岗位'}</span>
+            {wsHealth?.resume_drifted && (
+              <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/20">
+                有变动
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => void loadAll()}
+            disabled={loading}
+            className="min-h-[38px] px-4 rounded-md border flex items-center gap-1.5 text-sm cursor-pointer"
+            style={{
+              backgroundColor: 'var(--bg-surface)',
+              borderColor: 'var(--border-default)',
+            }}
+          >
+            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+            <span>刷新</span>
+          </button>
+        </div>
       </div>
 
       {/* 双 Tab 切换 */}
@@ -404,6 +451,127 @@ export function AnalysisCenter({
         >
           {notice.text}
         </div>
+      )}
+
+      {/* V2.3 二次校对结果与技能×JD 覆盖度变动看板 */}
+      {recalibrateResult && (
+        <section
+          className="panel-card rounded-lg p-5 space-y-4"
+          style={{ borderColor: 'var(--accent-border)' }}
+        >
+          <div className="flex items-start justify-between gap-3 flex-wrap">
+            <div>
+              <h2 className="text-base font-semibold flex items-center gap-2">
+                <Sparkles className="w-4 h-4" style={{ color: 'var(--accent)' }} />
+                <span>
+                  二次校对变动看板 · {recalibrateResult.persona_name}（v{recalibrateResult.old_version} → v{recalibrateResult.new_version}）
+                </span>
+              </h2>
+              <p className="text-xs mt-0.5" style={{ color: 'var(--text-secondary)' }}>
+                {recalibrateResult.resume_hash_changed
+                  ? `检测到简历内容已更新，已同步新哈希 ${recalibrateResult.synced_resume_hash}`
+                  : `已基于当前简历哈希 ${recalibrateResult.synced_resume_hash || '—'} 复核全库`}
+                {' · '}提取能力词 {recalibrateResult.skill_tokens_count} 个
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {recalibrateResult.agent_re_eval_prompt && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    setAgentPromptCard({
+                      title: `Top 候选岗位深度 AI 复评指令（v${recalibrateResult.new_version}）`,
+                      text: recalibrateResult.agent_re_eval_prompt,
+                    })
+                  }
+                  className="px-3 py-1.5 rounded border text-xs font-medium cursor-pointer"
+                  style={{
+                    borderColor: 'var(--accent-border)',
+                    backgroundColor: 'var(--accent-soft)',
+                    color: 'var(--accent)',
+                  }}
+                >
+                  生成 Top 10 深度复评指令
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setRecalibrateResult(null)}
+                className="px-2.5 py-1.5 rounded border text-xs cursor-pointer"
+                style={{ borderColor: 'var(--border-default)', color: 'var(--text-muted)' }}
+              >
+                收起
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+            <div className="panel-subtle rounded p-3">
+              <div style={{ color: 'var(--text-muted)' }}>新晋精选池</div>
+              <div className="text-xl font-bold font-mono-num mt-1" style={{ color: 'var(--accent)' }}>
+                +{recalibrateResult.diff.newly_qualified_count}
+              </div>
+            </div>
+            <div className="panel-subtle rounded p-3">
+              <div style={{ color: 'var(--text-muted)' }}>新移入排雷</div>
+              <div className="text-xl font-bold font-mono-num mt-1" style={{ color: 'var(--danger)' }}>
+                -{recalibrateResult.diff.newly_filtered_count}
+              </div>
+            </div>
+            <div className="panel-subtle rounded p-3">
+              <div style={{ color: 'var(--text-muted)' }}>保留精选池</div>
+              <div className="text-xl font-bold font-mono-num mt-1">
+                {recalibrateResult.diff.kept_qualified_count}
+              </div>
+            </div>
+            <div className="panel-subtle rounded p-3">
+              <div style={{ color: 'var(--text-muted)' }}>待刷新过期评估</div>
+              <div className="text-xl font-bold font-mono-num mt-1" style={{ color: 'var(--warn)' }}>
+                {recalibrateResult.workspace_health.stale_analyses_count}
+              </div>
+            </div>
+          </div>
+
+          {recalibrateResult.coverage_board.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs border-collapse">
+                <thead>
+                  <tr className="border-b text-left" style={{ borderColor: 'var(--border-default)', color: 'var(--text-muted)' }}>
+                    <th className="py-2 pr-3 font-medium">精选岗位</th>
+                    <th className="py-2 pr-3 font-medium">薪资</th>
+                    <th className="py-2 pr-3 font-medium">关键词覆盖</th>
+                    <th className="py-2 pr-3 font-medium">命中优势词</th>
+                    <th className="py-2 font-medium">JD 缺口提示</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {recalibrateResult.coverage_board.slice(0, 10).map((row) => (
+                    <tr
+                      key={row.job_id}
+                      className="border-b"
+                      style={{ borderColor: 'var(--border-default)' }}
+                    >
+                      <td className="py-2 pr-3 font-medium">
+                        {row.title}{' '}
+                        <span style={{ color: 'var(--text-muted)' }}>· {row.company}</span>
+                      </td>
+                      <td className="py-2 pr-3 font-mono-num shrink-0" style={{ color: 'var(--accent)' }}>
+                        {row.salary_raw || '面议'}
+                      </td>
+                      <td className="py-2 pr-3 font-mono-num">{row.coverage_pct}%</td>
+                      <td className="py-2 pr-3" style={{ color: 'var(--accent)' }}>
+                        {row.matched_skills.slice(0, 4).join('、') || '—'}
+                      </td>
+                      <td className="py-2" style={{ color: 'var(--warn)' }}>
+                        {row.missing_jd_terms.slice(0, 3).join('、') || '无明显缺口'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
       )}
 
       {/* Agent 指令弹出卡片 */}

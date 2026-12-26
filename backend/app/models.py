@@ -154,6 +154,7 @@ class CapabilityPersona(Base):
     major_category: Mapped[str] = mapped_column(String(32), default="general")
     custom_red_flags_json: Mapped[str] = mapped_column(Text, default="[]")
     persona_version: Mapped[int] = mapped_column(Integer, default=1)
+    source_resume_hash: Mapped[str] = mapped_column(String(64), default="")
     source_engine: Mapped[str] = mapped_column(String(32), default="agent")
     is_active: Mapped[bool] = mapped_column(Boolean, default=False, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

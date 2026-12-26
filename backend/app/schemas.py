@@ -74,6 +74,18 @@ class BossPastePageRequest(BaseModel):
     source_url: str = Field(default="", max_length=500)
 
 
+class BossListPasteRequest(BaseModel):
+    raw_text: str = Field(min_length=10, max_length=200000)
+    default_city: str = Field(default="", max_length=64)
+    source_platform: str = Field(default="zhipin", max_length=32)
+
+
+class RecalibrateRunRequest(BaseModel):
+    persona_id: int | None = None
+    sync_resume_hash: bool = True
+    bump_version: bool = True
+
+
 class WorkContentBreakdown(BaseModel):
     daily_tasks: list[str] = Field(default_factory=list)
     core_deliverables: list[str] = Field(default_factory=list)
@@ -254,8 +266,8 @@ class AgentJobIngestBatch(BaseModel):
 class AutoCollectUpdate(BaseModel):
     enabled: bool = False
     interval_min: int = Field(ge=30, le=720, default=60)
-    per_run: int = Field(ge=1, le=10, default=5)
-    daily_cap: int = Field(ge=5, le=40, default=20)
+    per_run: int = Field(ge=1, le=30, default=15)
+    daily_cap: int = Field(ge=5, le=120, default=45)
     keywords: list[str] = Field(default_factory=list, max_length=20)
     start_hour: int = Field(ge=0, le=23, default=9)
     end_hour: int = Field(ge=1, le=24, default=21)

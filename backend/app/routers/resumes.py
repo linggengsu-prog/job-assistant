@@ -107,6 +107,7 @@ def serialize_persona(p: CapabilityPersona) -> dict[str, Any]:
         "major_category": p.major_category or "general",
         "custom_red_flags": _safe_json(p.custom_red_flags_json, []),
         "persona_version": p.persona_version,
+        "source_resume_hash": p.source_resume_hash or "",
         "source_engine": p.source_engine,
         "is_active": p.is_active,
         "created_at": p.created_at.isoformat() if p.created_at else None,
@@ -115,8 +116,11 @@ def serialize_persona(p: CapabilityPersona) -> dict[str, Any]:
 
 
 def save_persona_record(db: Session, payload: PersonaUpsert) -> CapabilityPersona:
-    if payload.resume_id is not None and db.get(Resume, payload.resume_id) is None:
-        raise AppError(404, "RESUME_NOT_FOUND", f"未找到简历 #{payload.resume_id}")
+    linked_resume: Resume | None = None
+    if payload.resume_id is not None:
+        linked_resume = db.get(Resume, payload.resume_id)
+        if linked_resume is None:
+            raise AppError(404, "RESUME_NOT_FOUND", f"未找到简历 #{payload.resume_id}")
 
     has_any = db.execute(select(CapabilityPersona.id).limit(1)).scalar_one_or_none() is not None
     should_activate = payload.activate or not has_any
@@ -152,6 +156,7 @@ def save_persona_record(db: Session, payload: PersonaUpsert) -> CapabilityPerson
             [c.strip() for c in payload.custom_red_flags if c.strip()], ensure_ascii=False
         ),
         persona_version=1,
+        source_resume_hash=linked_resume.content_hash if linked_resume is not None else "",
         source_engine=payload.source_engine,
         is_active=should_activate,
     )

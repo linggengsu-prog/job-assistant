@@ -214,6 +214,7 @@ def _safe_migrate_capability_personas() -> None:
             ("graduation_year", "VARCHAR(16) NOT NULL DEFAULT ''"),
             ("major_category", "VARCHAR(32) NOT NULL DEFAULT 'general'"),
             ("custom_red_flags_json", "TEXT NOT NULL DEFAULT '[]'"),
+            ("source_resume_hash", "VARCHAR(64) NOT NULL DEFAULT ''"),
         ]
         for col_name, col_def in add_cols:
             if col_name not in cols:
@@ -228,6 +229,17 @@ def _safe_migrate_capability_personas() -> None:
                 "UPDATE capability_personas "
                 "SET graduation_year='2026', major_category='media_biz', experience_tier='entry' "
                 "WHERE id=1 AND graduation_year=''"
+            )
+        )
+        # 回填历史画像的 source_resume_hash，避免升级后对未变更简历误报漂移
+        conn.execute(
+            text(
+                "UPDATE capability_personas "
+                "SET source_resume_hash = COALESCE(("
+                "  SELECT r.content_hash FROM resumes r WHERE r.id = capability_personas.resume_id"
+                "), '') "
+                "WHERE (source_resume_hash IS NULL OR source_resume_hash = '') "
+                "AND resume_id IS NOT NULL"
             )
         )
 

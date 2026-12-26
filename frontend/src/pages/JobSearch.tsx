@@ -131,11 +131,30 @@ export function JobSearch({
   const [copiedUnlock, setCopiedUnlock] = useState(false)
   const [detailCooldown, setDetailCooldown] = useState(0)
 
-  // 零风控粘贴收录新岗位弹窗状态
+  // 零风控批量收录 / 表格导入弹窗状态（3 Tab）
   const [importModalOpen, setImportModalOpen] = useState(false)
+  const [importTab, setImportTab] = useState<'list' | 'table' | 'single'>('list')
   const [importRawText, setImportRawText] = useState('')
   const [importSourceUrl, setImportSourceUrl] = useState('')
   const [importPreview, setImportPreview] = useState<ParsedBossPage | null>(null)
+  const [importListText, setImportListText] = useState('')
+  const [importListCity, setImportListCity] = useState('深圳')
+  const [importListPreview, setImportListPreview] = useState<{
+    items: Array<{
+      title: string
+      company_name: string
+      salary_raw: string
+      city: string
+      experience: string
+      education: string
+    }>
+    parsed_count: number
+    skipped_blocks: number
+  } | null>(null)
+  const [importTableFile, setImportTableFile] = useState<File | null>(null)
+  const [importTableCity, setImportTableCity] = useState('深圳')
+  const [importTablePlatform, setImportTablePlatform] = useState('manual_table')
+  const [importBatchSuccess, setImportBatchSuccess] = useState<string | null>(null)
   const [importingJob, setImportingJob] = useState(false)
   const [importError, setImportError] = useState<string | null>(null)
 
@@ -181,9 +200,9 @@ export function JobSearch({
     }
   }, [pasteJdText, pasteSourceUrl])
 
-  // 收录弹窗实时洗噪预览（防抖 250ms）
+  // 收录弹窗实时洗噪预览（单条详情模式，防抖 250ms）
   useEffect(() => {
-    if (!importModalOpen) return
+    if (!importModalOpen || importTab !== 'single') return
     const text = importRawText.trim()
     if (text.length < 15) {
       setImportPreview(null)
@@ -204,7 +223,32 @@ export function JobSearch({
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [importModalOpen, importRawText, importSourceUrl])
+  }, [importModalOpen, importTab, importRawText, importSourceUrl])
+
+  // 收录弹窗实时预览（BOSS 列表页整页批量粘贴，防抖 300ms）
+  useEffect(() => {
+    if (!importModalOpen || importTab !== 'list') return
+    const text = importListText.trim()
+    if (text.length < 12) {
+      setImportListPreview(null)
+      return
+    }
+    let cancelled = false
+    const timer = window.setTimeout(() => {
+      api
+        .previewBossListPaste(text, importListCity.trim())
+        .then((res) => {
+          if (!cancelled) setImportListPreview(res)
+        })
+        .catch(() => {
+          if (!cancelled) setImportListPreview(null)
+        })
+    }, 300)
+    return () => {
+      cancelled = true
+      window.clearTimeout(timer)
+    }
+  }, [importModalOpen, importTab, importListText, importListCity])
 
   useEffect(() => {
     if (
@@ -403,6 +447,62 @@ export function JobSearch({
       }
     } catch (err) {
       setImportError(err instanceof Error ? err.message : '解析收录失败')
+    } finally {
+      setImportingJob(false)
+    }
+  }
+
+  const handleImportBossList = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (importListText.trim().length < 12) {
+      setImportError('请先粘贴 BOSS 搜索结果列表页的整页文本（Ctrl+A → Ctrl+C）')
+      return
+    }
+    setImportingJob(true)
+    setImportError(null)
+    setImportBatchSuccess(null)
+    try {
+      const res = await api.importBossListPaste(
+        importListText.trim(),
+        importListCity.trim(),
+        'zhipin'
+      )
+      setImportBatchSuccess(
+        `批量导入完成：共解析 ${res.parsed_count ?? res.total} 条（新增 ${res.new_count} 条，更新 ${res.updated_count} 条，跳过 ${res.skipped_count} 条），已自动按当前画像完成硬排雷！`
+      )
+      setImportListText('')
+      setImportListPreview(null)
+      await fetchJobs()
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : '批量解析入库失败')
+    } finally {
+      setImportingJob(false)
+    }
+  }
+
+  const handleImportTableFile = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!importTableFile) {
+      setImportError('请先选择 .xlsx / .csv / .tsv 格式的岗位表格文件')
+      return
+    }
+    setImportingJob(true)
+    setImportError(null)
+    setImportBatchSuccess(null)
+    try {
+      const res = await api.importJobsTable(
+        importTableFile,
+        importTableCity.trim(),
+        importTablePlatform
+      )
+      const mappedCount = Object.keys(res.mapped_fields ?? {}).length
+      setImportBatchSuccess(
+        `表格导入完成（自动识别 ${mappedCount} 列）：共 ${res.total} 行（新增 ${res.new_count} 条，更新 ${res.updated_count} 条，跳过 ${res.skipped_count} 条），已自动按当前画像硬排雷！`
+      )
+      setImportTableFile(null)
+      await fetchJobs()
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : '表格导入失败')
     } finally {
       setImportingJob(false)
     }
@@ -678,13 +778,14 @@ export function JobSearch({
             type="button"
             onClick={() => {
               setImportError(null)
+              setImportBatchSuccess(null)
               setImportModalOpen(true)
             }}
             className="min-h-[36px] px-3.5 rounded-md text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer"
             style={{ backgroundColor: 'var(--accent)', color: '#04120c' }}
           >
             <Plus className="w-3.5 h-3.5" />
-            <span>零风控粘贴收录新岗位</span>
+            <span>批量导入 / 零风控收录</span>
           </button>
           <div
             className="inline-flex rounded-md border p-0.5"
@@ -2112,16 +2213,15 @@ export function JobSearch({
         </div>
       )}
 
-      {/* 零风控粘贴收录新岗位弹窗 */}
+      {/* V2.3 零风控批量收录 / 跨平台表格导入弹窗（3 Tab） */}
       {importModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
         >
-          <form
-            onSubmit={handleImportPastedJob}
-            className="w-full max-w-2xl rounded-lg border p-5 space-y-4"
+          <div
+            className="w-full max-w-2xl max-h-[90vh] overflow-y-auto rounded-lg border p-5 space-y-4"
             style={{
               backgroundColor: 'var(--bg-surface)',
               borderColor: 'var(--border-default)',
@@ -2129,9 +2229,9 @@ export function JobSearch({
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                <h2 className="text-lg font-bold">零风控粘贴收录新岗位</h2>
+                <h2 className="text-lg font-bold">批量导入 / 零风控收录新岗位</h2>
                 <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
-                  在浏览器打开任意 BOSS 职位详情页 → 按 <strong>Ctrl+A → Ctrl+C</strong> 整页复制 → 粘贴到下方。全程不触发任何自动化接口，100% 零风控！
+                  全程 100% 零风控、自动去重入库并按当前激活画像执行硬排雷，轻松 1 次扩充 15–50 个真实岗位。
                 </p>
               </div>
               <button
@@ -2143,6 +2243,38 @@ export function JobSearch({
               >
                 <X className="w-5 h-5" />
               </button>
+            </div>
+
+            {/* 3 Tab 切换 */}
+            <div
+              className="grid grid-cols-3 rounded-md border p-1 gap-1 text-xs"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border-default)',
+              }}
+            >
+              {[
+                { key: 'list' as const, label: 'BOSS 列表整页批量粘贴' },
+                { key: 'table' as const, label: 'Excel / CSV 岗位表' },
+                { key: 'single' as const, label: '单条详情页完整 JD' },
+              ].map((t) => (
+                <button
+                  key={t.key}
+                  type="button"
+                  onClick={() => {
+                    setImportTab(t.key)
+                    setImportError(null)
+                    setImportBatchSuccess(null)
+                  }}
+                  className="py-2 px-2 rounded font-medium cursor-pointer truncate"
+                  style={{
+                    backgroundColor: importTab === t.key ? 'var(--accent-soft)' : 'transparent',
+                    color: importTab === t.key ? 'var(--accent)' : 'var(--text-secondary)',
+                  }}
+                >
+                  {t.label}
+                </button>
+              ))}
             </div>
 
             {importError && (
@@ -2158,125 +2290,326 @@ export function JobSearch({
               </div>
             )}
 
-            <label className="space-y-1.5 block text-xs">
-              <span style={{ color: 'var(--text-secondary)' }}>
-                选填：BOSS 详情页链接（有助于后续去重与直接跳转）
-              </span>
-              <input
-                type="text"
-                value={importSourceUrl}
-                onChange={(e) => setImportSourceUrl(e.target.value)}
-                placeholder="https://www.zhipin.com/job_detail/xxxx.html"
-                className="input-field w-full rounded-md px-3 py-2 font-mono-num"
-              />
-            </label>
-
-            <label className="space-y-1.5 block text-xs">
-              <span style={{ color: 'var(--text-secondary)' }}>
-                必填：整页粘贴文本（自动清洗导航与版权噪音，缺失字段留空绝不编造）
-              </span>
-              <textarea
-                rows={8}
-                value={importRawText}
-                onChange={(e) => setImportRawText(e.target.value)}
-                placeholder="在这里粘贴 BOSS 职位详情页文本（粘贴后下方会实时预览清洗出的标题、薪资、工商信息与纯 JD）..."
-                className="input-field w-full rounded-md px-3 py-2 text-sm"
-              />
-            </label>
-
-            {importPreview && (
+            {importBatchSuccess && (
               <div
-                className="rounded-md border p-3 space-y-2 text-xs"
+                className="p-3 rounded-md border text-xs"
                 style={{
-                  backgroundColor: 'var(--bg-canvas)',
-                  borderColor:
-                    importPreview.warnings.length > 0
-                      ? 'rgba(245,158,11,0.45)'
-                      : 'var(--accent-border)',
+                  backgroundColor: 'var(--accent-soft)',
+                  borderColor: 'var(--accent-border)',
+                  color: 'var(--accent)',
                 }}
               >
-                <div className="flex flex-wrap gap-1.5 text-[11px]">
-                  <span
-                    className="px-2 py-0.5 rounded border font-mono-num"
-                    style={{
-                      backgroundColor: 'var(--accent-soft)',
-                      borderColor: 'var(--accent-border)',
-                      color: 'var(--accent)',
-                    }}
-                  >
-                    已过滤 {importPreview.noise_lines_removed} 行噪音
-                  </span>
-                  {importPreview.title && (
-                    <span className="panel-subtle px-2 py-0.5 rounded font-medium">
-                      标题：{importPreview.title}
-                    </span>
-                  )}
-                  {importPreview.salary_raw && (
-                    <span className="panel-subtle px-2 py-0.5 rounded font-mono-num">
-                      薪资：{importPreview.salary_raw}
-                    </span>
-                  )}
-                  {importPreview.company_name && (
-                    <span className="panel-subtle px-2 py-0.5 rounded">
-                      公司：{importPreview.company_name}
-                    </span>
-                  )}
-                  <span
-                    className="px-2 py-0.5 rounded border font-mono-num"
-                    style={{
-                      backgroundColor: importPreview.jd_text
-                        ? 'var(--accent-soft)'
-                        : 'var(--warn-soft)',
-                      borderColor: importPreview.jd_text
-                        ? 'var(--accent-border)'
-                        : 'rgba(245,158,11,0.35)',
-                      color: importPreview.jd_text ? 'var(--accent)' : 'var(--warn)',
-                    }}
-                  >
-                    {importPreview.jd_text
-                      ? `已提取纯 JD（${importPreview.jd_text.length} 字）`
-                      : '未提取到 JD 正文'}
-                  </span>
-                </div>
-                {importPreview.warnings.length > 0 && (
-                  <div
-                    className="p-2 rounded border space-y-1 leading-relaxed"
-                    style={{
-                      backgroundColor: 'var(--warn-soft)',
-                      borderColor: 'rgba(245,158,11,0.4)',
-                      color: 'var(--warn)',
-                    }}
-                  >
-                    {importPreview.warnings.map((w) => (
-                      <div key={w}>⚠ {w}</div>
-                    ))}
-                  </div>
-                )}
+                ✓ {importBatchSuccess}
               </div>
             )}
 
-            <div className="flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setImportModalOpen(false)}
-                className="px-4 py-2 rounded-md border text-xs cursor-pointer"
-                style={{
-                  borderColor: 'var(--border-default)',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                取消
-              </button>
-              <button
-                type="submit"
-                disabled={importingJob}
-                className="px-5 py-2 rounded-md text-xs font-medium cursor-pointer disabled:opacity-60"
-                style={{ backgroundColor: 'var(--accent)', color: '#04120c' }}
-              >
-                {importingJob ? '解析入库中...' : '智能解析并入库'}
-              </button>
-            </div>
-          </form>
+            {/* Tab 1: BOSS 搜索列表页整页批量粘贴 */}
+            {importTab === 'list' && (
+              <form onSubmit={(e) => void handleImportBossList(e)} className="space-y-3">
+                <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                  在浏览器打开任意 BOSS 搜索结果列表页（含 15–30 个岗位卡片）→ 按 <strong>Ctrl+A → Ctrl+C</strong> 整页复制 → 粘贴到下方即可按「薪资锚点」自动批量拆解。
+                </p>
+                <label className="space-y-1 block text-xs">
+                  <span style={{ color: 'var(--text-secondary)' }}>默认城市（卡片中未标出时兜底）</span>
+                  <input
+                    type="text"
+                    value={importListCity}
+                    onChange={(e) => setImportListCity(e.target.value)}
+                    placeholder="深圳"
+                    className="input-field w-40 rounded-md px-3 py-1.5"
+                  />
+                </label>
+                <textarea
+                  rows={8}
+                  value={importListText}
+                  onChange={(e) => setImportListText(e.target.value)}
+                  placeholder="在这里整页粘贴 BOSS 搜索列表页文本，下方会自动实时预览拆解出的岗位清单..."
+                  className="input-field w-full rounded-md px-3 py-2 text-xs"
+                />
+                {importListPreview && (
+                  <div
+                    className="rounded-md border p-3 space-y-2 text-xs"
+                    style={{
+                      backgroundColor: 'var(--bg-canvas)',
+                      borderColor:
+                        importListPreview.parsed_count > 0
+                          ? 'var(--accent-border)'
+                          : 'rgba(245,158,11,0.45)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between flex-wrap gap-2">
+                      <span className="font-semibold" style={{ color: 'var(--accent)' }}>
+                        已实时拆解 {importListPreview.parsed_count} 个岗位卡片
+                      </span>
+                      {importListPreview.skipped_blocks > 0 && (
+                        <span style={{ color: 'var(--text-muted)' }}>
+                          过滤重复/噪音 {importListPreview.skipped_blocks} 块
+                        </span>
+                      )}
+                    </div>
+                    {importListPreview.items.length > 0 && (
+                      <div className="max-h-36 overflow-y-auto space-y-1 text-[11px]">
+                        {importListPreview.items.slice(0, 12).map((it, idx) => (
+                          <div
+                            key={`${it.title}-${it.company_name}-${idx}`}
+                            className="flex items-center justify-between gap-2 py-1 border-b"
+                            style={{ borderColor: 'var(--border-default)' }}
+                          >
+                            <span className="truncate font-medium">
+                              {idx + 1}. {it.title} · <span style={{ color: 'var(--text-secondary)' }}>{it.company_name}</span>
+                            </span>
+                            <span className="font-mono-num shrink-0" style={{ color: 'var(--accent)' }}>
+                              {it.salary_raw || '面议'}
+                            </span>
+                          </div>
+                        ))}
+                        {importListPreview.items.length > 12 && (
+                          <div className="text-center pt-1" style={{ color: 'var(--text-muted)' }}>
+                            ……其余 {importListPreview.items.length - 12} 条将在确认后一并入库
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setImportModalOpen(false)}
+                    className="px-4 py-2 rounded-md border text-xs cursor-pointer"
+                    style={{ borderColor: 'var(--border-default)', color: 'var(--text-secondary)' }}
+                  >
+                    关闭
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={importingJob}
+                    className="px-5 py-2 rounded-md text-xs font-medium cursor-pointer disabled:opacity-60"
+                    style={{ backgroundColor: 'var(--accent)', color: '#04120c' }}
+                  >
+                    {importingJob
+                      ? '批量入库中...'
+                      : `确认批量入库${importListPreview?.parsed_count ? `（${importListPreview.parsed_count} 条）` : ''}`}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Tab 2: Excel / CSV 跨平台表格导入 */}
+            {importTab === 'table' && (
+              <form onSubmit={(e) => void handleImportTableFile(e)} className="space-y-3">
+                <div className="flex items-start justify-between gap-2 flex-wrap">
+                  <p className="text-xs leading-relaxed" style={{ color: 'var(--text-secondary)' }}>
+                    支持从猎聘、智联、前程无忧、拉勾、实习僧或自己整理的 Excel（<code>.xlsx</code>）/ <code>.csv</code> / <code>.tsv</code> 表格一键批量导入，自动识别中英文表头。
+                  </p>
+                  <a
+                    href={api.getJobsImportTemplateUrl()}
+                    download="job_import_template.csv"
+                    className="px-3 py-1.5 rounded border text-xs font-medium shrink-0"
+                    style={{
+                      borderColor: 'var(--accent-border)',
+                      color: 'var(--accent)',
+                      backgroundColor: 'var(--accent-soft)',
+                    }}
+                  >
+                    下载标准 CSV 模板
+                  </a>
+                </div>
+                <div className="grid grid-cols-2 gap-3 text-xs">
+                  <label className="space-y-1">
+                    <span style={{ color: 'var(--text-secondary)' }}>默认城市</span>
+                    <input
+                      type="text"
+                      value={importTableCity}
+                      onChange={(e) => setImportTableCity(e.target.value)}
+                      placeholder="深圳"
+                      className="input-field w-full rounded-md px-3 py-1.5"
+                    />
+                  </label>
+                  <label className="space-y-1">
+                    <span style={{ color: 'var(--text-secondary)' }}>默认渠道标记</span>
+                    <select
+                      value={importTablePlatform}
+                      onChange={(e) => setImportTablePlatform(e.target.value)}
+                      className="input-field w-full rounded-md px-3 py-1.5"
+                    >
+                      <option value="manual_table">多渠道表格（自动按平台列识别）</option>
+                      <option value="zhipin">BOSS 直聘</option>
+                      <option value="liepin">猎聘</option>
+                      <option value="zhaopin">智联招聘</option>
+                      <option value="51job">前程无忧</option>
+                      <option value="lagou">拉勾</option>
+                    </select>
+                  </label>
+                </div>
+                <label
+                  className="block rounded-md border border-dashed p-6 text-center cursor-pointer text-xs space-y-1"
+                  style={{ borderColor: 'var(--border-strong)', backgroundColor: 'var(--bg-canvas)' }}
+                >
+                  <input
+                    type="file"
+                    accept=".xlsx,.csv,.tsv"
+                    className="hidden"
+                    onChange={(e) => setImportTableFile(e.target.files?.[0] ?? null)}
+                  />
+                  <div className="font-medium" style={{ color: 'var(--accent)' }}>
+                    {importTableFile
+                      ? `已选择：${importTableFile.name}（${(importTableFile.size / 1024).toFixed(1)} KB）`
+                      : '点击选择 .xlsx / .csv / .tsv 文件'}
+                  </div>
+                  <div style={{ color: 'var(--text-muted)' }}>
+                    自动映射：岗位名称、公司名称、薪资、城市、经验、学历、福利、岗位职责、链接、平台
+                  </div>
+                </label>
+                <div className="flex items-center justify-end gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setImportModalOpen(false)}
+                    className="px-4 py-2 rounded-md border text-xs cursor-pointer"
+                    style={{ borderColor: 'var(--border-default)', color: 'var(--text-secondary)' }}
+                  >
+                    关闭
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={importingJob || !importTableFile}
+                    className="px-5 py-2 rounded-md text-xs font-medium cursor-pointer disabled:opacity-60"
+                    style={{ backgroundColor: 'var(--accent)', color: '#04120c' }}
+                  >
+                    {importingJob ? '解析导入中...' : '上传并批量导入'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Tab 3: 单条详情页完整 JD 粘贴（原有能力） */}
+            {importTab === 'single' && (
+              <form onSubmit={handleImportPastedJob} className="space-y-3">
+                <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  在浏览器打开任意 BOSS 职位详情页 → 按 <strong>Ctrl+A → Ctrl+C</strong> 整页复制 → 粘贴到下方，自动洗噪提取纯 JD 与工商信息。
+                </p>
+
+                <label className="space-y-1.5 block text-xs">
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    选填：BOSS 详情页链接（有助于后续去重与直接跳转）
+                  </span>
+                  <input
+                    type="text"
+                    value={importSourceUrl}
+                    onChange={(e) => setImportSourceUrl(e.target.value)}
+                    placeholder="https://www.zhipin.com/job_detail/xxxx.html"
+                    className="input-field w-full rounded-md px-3 py-2 font-mono-num"
+                  />
+                </label>
+
+                <label className="space-y-1.5 block text-xs">
+                  <span style={{ color: 'var(--text-secondary)' }}>
+                    必填：整页粘贴文本（自动清洗导航与版权噪音，缺失字段留空绝不编造）
+                  </span>
+                  <textarea
+                    rows={7}
+                    value={importRawText}
+                    onChange={(e) => setImportRawText(e.target.value)}
+                    placeholder="在这里粘贴 BOSS 职位详情页文本（粘贴后下方会实时预览清洗出的标题、薪资、工商信息与纯 JD）..."
+                    className="input-field w-full rounded-md px-3 py-2 text-sm"
+                  />
+                </label>
+
+                {importPreview && (
+                  <div
+                    className="rounded-md border p-3 space-y-2 text-xs"
+                    style={{
+                      backgroundColor: 'var(--bg-canvas)',
+                      borderColor:
+                        importPreview.warnings.length > 0
+                          ? 'rgba(245,158,11,0.45)'
+                          : 'var(--accent-border)',
+                    }}
+                  >
+                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                      <span
+                        className="px-2 py-0.5 rounded border font-mono-num"
+                        style={{
+                          backgroundColor: 'var(--accent-soft)',
+                          borderColor: 'var(--accent-border)',
+                          color: 'var(--accent)',
+                        }}
+                      >
+                        已过滤 {importPreview.noise_lines_removed} 行噪音
+                      </span>
+                      {importPreview.title && (
+                        <span className="panel-subtle px-2 py-0.5 rounded font-medium">
+                          标题：{importPreview.title}
+                        </span>
+                      )}
+                      {importPreview.salary_raw && (
+                        <span className="panel-subtle px-2 py-0.5 rounded font-mono-num">
+                          薪资：{importPreview.salary_raw}
+                        </span>
+                      )}
+                      {importPreview.company_name && (
+                        <span className="panel-subtle px-2 py-0.5 rounded">
+                          公司：{importPreview.company_name}
+                        </span>
+                      )}
+                      <span
+                        className="px-2 py-0.5 rounded border font-mono-num"
+                        style={{
+                          backgroundColor: importPreview.jd_text
+                            ? 'var(--accent-soft)'
+                            : 'var(--warn-soft)',
+                          borderColor: importPreview.jd_text
+                            ? 'var(--accent-border)'
+                            : 'rgba(245,158,11,0.35)',
+                          color: importPreview.jd_text ? 'var(--accent)' : 'var(--warn)',
+                        }}
+                      >
+                        {importPreview.jd_text
+                          ? `已提取纯 JD（${importPreview.jd_text.length} 字）`
+                          : '未提取到 JD 正文'}
+                      </span>
+                    </div>
+                    {importPreview.warnings.length > 0 && (
+                      <div
+                        className="p-2 rounded border space-y-1 leading-relaxed"
+                        style={{
+                          backgroundColor: 'var(--warn-soft)',
+                          borderColor: 'rgba(245,158,11,0.4)',
+                          color: 'var(--warn)',
+                        }}
+                      >
+                        {importPreview.warnings.map((w) => (
+                          <div key={w}>⚠ {w}</div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setImportModalOpen(false)}
+                    className="px-4 py-2 rounded-md border text-xs cursor-pointer"
+                    style={{
+                      borderColor: 'var(--border-default)',
+                      color: 'var(--text-secondary)',
+                    }}
+                  >
+                    取消
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={importingJob}
+                    className="px-5 py-2 rounded-md text-xs font-medium cursor-pointer disabled:opacity-60"
+                    style={{ backgroundColor: 'var(--accent)', color: '#04120c' }}
+                  >
+                    {importingJob ? '解析入库中...' : '智能解析并入库'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
         </div>
       )}
 

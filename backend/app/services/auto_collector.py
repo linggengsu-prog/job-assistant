@@ -86,41 +86,40 @@ def assess_collect_risk(cfg: AppSettings, risk_locked: bool) -> dict[str, Any]:
             score += 20
             reasons.append(f"轮询间隔 {interval_min} 分钟属中等频率（建议 120 分钟更稳）")
 
-        if daily_cap > 30:
+        if daily_cap > 90:
             score += 30
-            reasons.append(f"每日上限 {daily_cap} 条偏高（建议 ≤ 20 条）")
-        elif daily_cap > 20:
+            reasons.append(f"每日上限 {daily_cap} 条偏高（建议 ≤ 45 条）")
+        elif daily_cap > 60:
             score += 15
-            reasons.append(f"每日上限 {daily_cap} 条处于中高位")
-
-        if per_run >= 8:
-            score += 15
-            reasons.append(f"单轮拉取 {per_run} 条接近上限（建议 ≤ 5 条）")
+            reasons.append(f"每日上限 {daily_cap} 条处于中高位（零浪费模式建议 45 条，约 3 次整页请求）")
 
         if active_hours > 14:
             score += 15
             reasons.append(f"活跃时段长达 {active_hours} 小时（建议收敛至 10–12 小时）")
 
-        if est_daily_requests >= 6:
-            score += 20
+        if est_daily_requests >= 8:
+            score += 25
             reasons.append(f"预计每日约发起 {est_daily_requests} 次列表请求，存在周期性特征")
+        elif est_daily_requests >= 6:
+            score += 15
+            reasons.append(f"预计每日约发起 {est_daily_requests} 次列表请求（整页零浪费模式下可控制在 3–4 次）")
 
     if score >= 55:
         level = "red"
         label = "偏激进 · 高风险"
         recommendation = (
-            "建议立刻解除风险锁并改用「每日一次最推荐」；自动扩样请先暂停或一键套用保守值。"
+            "建议立刻解除风险锁并改用「每日一次最推荐」或「整页批量粘贴」；自动扩样请先暂停或一键套用稳态值。"
             if risk_locked
-            else "当前频率偏激进，建议点击「一键套用保守值（120分/5条/15上限）」并优先靠每日推荐。"
+            else "当前请求频率偏密，建议点击「一键套用零浪费稳态值（120分/整页15条/45上限）」降低请求次数同时不浪费每页样本。"
         )
     elif score >= 20:
         level = "yellow"
         label = "适中 · 可再保守"
-        recommendation = "仅抓列表不抓详情风险可控，但长期建议拉长至 120 分钟/15 条上限，或以每日推荐为主。"
+        recommendation = "仅抓列表不抓详情风险可控，建议改用「120 分钟 / 整页 15 条 / 45 上限」，同样 3 次请求可多收 3 倍样本。"
     else:
         level = "green"
-        label = "保守 · 低风险"
-        recommendation = "当前策略接近真人浏览习惯，配合随机抖动与风控熔断较安全。"
+        label = "零浪费 · 低风险"
+        recommendation = "每次请求吃满整页 page=1（不浪费结果），配合长间隔随机抖动与风控熔断较安全。"
 
     if not reasons:
         reasons.append("仅抓搜索列表 page=1、永不调用 detail 详情接口，且已开启随机抖动与夜间静默")
@@ -139,9 +138,9 @@ class AutoSampleCollector:
     """安全低频自动扩样器（6 道硬安全护栏）。
 
     1. 默认关闭，仅在用户显式开启后才自动调度；
-    2. 仅抓搜索列表 page=1，永不调用 detail 详情接口，单轮最多 1–10 条、1 个关键词；
-    3. 间隔下限 30 分钟（默认 60 分钟）+ ±15% 随机抖动；
-    4. 每日硬配额（默认 20 条，最高 40 条），跨自然日自动清零；
+    2. 仅抓搜索列表 page=1，永不调用 detail 详情接口，单轮最多吃满整页 1–30 条（1 个关键词零浪费）；
+    3. 间隔下限 30 分钟（建议 120 分钟）+ ±15% 随机抖动；
+    4. 每日硬配额（默认 20 条，整页零浪费推荐 45 条，最高 120 条），跨自然日自动清零；
     5. 仅在允许活跃时段（默认 09:00–21:00）自动触发；
     6. 每轮先只读检查风控锁与登录态，绝不删除锁文件；一旦遇到认证/风控阻断错误立即自动关闭并熔断停机。
     """
@@ -329,7 +328,7 @@ class AutoSampleCollector:
                     return {"ran": False, "reason": "no_keywords", "message": "无可用轮询关键词"}
                 cursor = int(cfg.auto_collect_cursor or 0)
                 keyword = effective_kws[cursor % len(effective_kws)]
-                per_run = min(int(cfg.auto_collect_per_run or 5), remaining_quota, 10)
+                per_run = min(int(cfg.auto_collect_per_run or 15), remaining_quota, 30)
                 active_persona = get_active_persona(db)
                 city = (active_persona.target_city if active_persona and active_persona.target_city else "深圳")
                 delay_min = max(10, int(cfg.crawl_delay_min_sec or 15))

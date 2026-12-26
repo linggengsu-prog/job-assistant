@@ -24,6 +24,7 @@ from app.routers import (
     jobs,
     overview,
     profile,
+    recalibrate,
     resume_versions,
     resumes,
     settings as settings_router,
@@ -79,6 +80,7 @@ app.include_router(agent.router, prefix="/api")
 app.include_router(tasks.router, prefix="/api")
 app.include_router(data.router, prefix="/api")
 app.include_router(auto_collect.router, prefix="/api")
+app.include_router(recalibrate.router, prefix="/api")
 
 # 单进程托管构建后的前端工作台（供桌面快捷方式直接打开 http://127.0.0.1:8000）
 _FRONTEND_DIST = PROJECT_ROOT / "frontend" / "dist"

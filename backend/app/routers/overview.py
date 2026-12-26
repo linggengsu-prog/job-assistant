@@ -22,6 +22,7 @@ from app.models import (
     UserProfile,
 )
 from app.schemas import ok_response
+from app.services.recalibrate import get_workspace_health_status
 from app.services.screening import ensure_persona_states, get_active_persona
 
 router = APIRouter(tags=["overview"])
@@ -296,5 +297,8 @@ def get_overview(
                 "profile_version": profile.profile_version if profile else 1,
             },
             "recent_tasks": recent_tasks,
+            "workspace_health": get_workspace_health_status(
+                db, active_persona.id if active_persona else None
+            ),
         }
     )
