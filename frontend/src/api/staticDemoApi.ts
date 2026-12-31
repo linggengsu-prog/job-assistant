@@ -1608,7 +1608,7 @@ export function createStaticDemoApi() {
       city: job?.city ?? '深圳',
       district: job?.district ?? '',
       source_url: job?.source_url ?? '',
-      has_boss_ids: false,
+      has_boss_ids: Boolean(job?.encrypt_job_id && job?.security_id),
       persona_id: d.persona_id,
       resume_version_id: d.resume_version_id,
       resume_version_name: rv?.version_name ?? '',
