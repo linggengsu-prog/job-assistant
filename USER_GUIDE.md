@@ -69,7 +69,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
 - 你每天**首次打开工作台**时（只要已登录且无风控锁），后台静默执行当天唯一 1 次 `boss recommend --page 1`（**仅列表不拉详情**），自动过当前画像排雷漏斗并展示 Top 1–3 精选；
 - 当天无论重开多少次都不重复请求，某天关机次日也**不会连发补抓昨天**；
 - 遇未背调的新精选岗，点 **「一键复制今日深评指令」** 发给 Agent 即可完成全网公司背调与五维详评回写；
-- **联动「知识整理」插件**：默认开启 **「自动同步知识整理」**，推荐出最佳岗位（或在任意已分析岗位的 4-Tab 抽屉点击 **「同步能力缺口到知识整理」**）时，系统自动把待补齐能力与 3 步学习方法按分类写入 `C:\Users\Administrator\.gemini\config\plugins\knowledge-organizer\kb\`（`01-AI与Agent开发` / `03-求职面试与职场成长` / `04-办公剪辑与电脑数码` / `06-行业新闻与认知商业`）并刷新 `INDEX.md`。在「知识整理」面板右上角点 **「刷新」** 即可查看。
+- **联动「知识整理」插件**：默认开启 **「自动同步知识整理」**，推荐出最佳岗位（或在任意已分析岗位的 4-Tab 抽屉点击 **「同步能力缺口到知识整理」**）时，系统自动把待补齐能力与 3 步学习方法按分类写入 `%USERPROFILE%\.gemini\config\plugins\knowledge-organizer\kb\`（`01-AI与Agent开发` / `03-求职面试与职场成长` / `04-办公剪辑与电脑数码` / `06-行业新闻与认知商业`）并刷新 `INDEX.md`。在「知识整理」面板右上角点 **「刷新」** 即可查看。
 
 ### 1. 推荐频控设置（`系统设置`）
 - **单次最大抓取条数**：建议 `10–15` 条；
@@ -94,7 +94,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
 1. 在已登录的 Chrome 浏览器打开 `https://www.zhipin.com`，随便点开 1 个职位详情页，确认能正常浏览（若出现滑块请手动在官方页面完成）；
 2. 点击提示条上的 **「一键复制解锁命令」**，在 PowerShell 窗口粘贴执行：
    ```powershell
-   $env:PYTHONUTF8='1'; boss --data-dir 'C:\Users\Administrator\.boss-agent' clean --risk-lock
+   $env:PYTHONUTF8='1'; boss --data-dir "$env:USERPROFILE\.boss-agent" clean --risk-lock
    ```
 3. 日常查看详情优先继续使用「零风控粘贴」，避免反复触发锁。
 

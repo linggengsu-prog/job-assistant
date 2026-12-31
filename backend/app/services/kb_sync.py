@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session, joinedload
 from app.models import AppSettings, Company, Job, JobAnalysis
 from app.services.screening import ensure_persona_states, get_active_persona
 
-KB_ROOT = Path(r"C:\Users\Administrator\.gemini\config\plugins\knowledge-organizer\kb")
+KB_ROOT = Path.home() / ".gemini" / "config" / "plugins" / "knowledge-organizer" / "kb"
 
 VALID_CATEGORIES = (
     "01-AI与Agent开发",
@@ -118,7 +118,7 @@ _STUDY_METHOD_BY_CAT: dict[str, list[str]] = {
     "06-行业新闻与认知商业": [
         "**吃透商业模式与术语（1 天）**：精读目标公司官网与近半年新闻，弄清「谁付钱、为什么付钱、核心交付指标、头部竞品是谁」，整理 10 个行业高频术语。",
         "**做 1 页竞品/场景简报（1–2 天）**：挑该司 1 个核心产品或典型客户场景，按 `客户痛点 → 产品卖点 → 落地障碍 → ROI 亮点` 写 1 页分析。",
-        "**结合背景找迁移点（0.5 天）**：把你原有「应急装备方案手册 + 流程闭环」翻译成该行业听得懂的语言。",
+        "**结合背景找迁移点（0.5 天）**：把你原有「智能硬件方案手册 + 流程闭环」翻译成该行业听得懂的语言。",
     ],
     "03-求职面试与职场成长": [
         "**打磨 3 个 STAR 证据故事（1 天）**：围绕岗位核心职责，精选你真实的 `0→1 手册`、`回收率 10%→95%`、`AI Agent 知识库` 三个案例，量化背景/动作/结果。",

@@ -12,7 +12,7 @@
 | :--- | :--- | :---: | :--- |
 | 操作系统 | Windows 10 (`10.0.19045.0`) | ✅ | 目标部署平台 |
 | Shell | Windows PowerShell `5.1.19041.3803` | ✅ | 脚本需兼容 PS 5.1 语法（无 `&&`/`||`） |
-| Node.js | `v26.15.1`（`C:\Users\Administrator\AppData\Local\Programs\nodejs\node.exe`） | ✅ | 满足 Vite / React 开发 |
+| Node.js | `v26.15.1`（`%USERPROFILE%\AppData\Local\Programs\nodejs\node.exe`） | ✅ | 满足 Vite / React 开发 |
 | npm | `11.21.3`（`npm.cmd` 可用） | ⚠️ | **坑 1**：直接运行 `npm`/`npx` 被执行策略阻断（见下文） |
 | Python | `3.12.10`（`pip 25.0.1`，支持 `venv`） | ✅ | 满足 FastAPI / SQLAlchemy |
 | 全局 Python 依赖 | `fastapi`、`uvicorn`、`sqlalchemy`、`pydantic`、`boss_agent_cli`、`playwright` 均未安装 | ℹ️ | 第二阶段使用隔离虚拟环境 `backend/.venv` |
@@ -20,9 +20,9 @@
 | Cargo / Rust | `NOT FOUND` | ℹ️ | 若选 BossKit 需额外安装 Rust 工具链 |
 | Ollama | `NOT FOUND` | ℹ️ | 本机未装本地模型；系统保留其配置接口 |
 | 端口 `8000` / `5173` | 均为 `FREE` | ✅ | 默认后端 / 前端端口无冲突 |
-| `boss.exe` | `C:\Users\Administrator\.local\bin\boss.exe`（`boss-agent-cli v4.1.0`） | ✅ | **已安装就绪** |
-| `boss-agent` MCP | `C:\Users\Administrator\.gemini\antigravity\mcp\boss-agent` | ✅ | **已接入 Antigravity**，含 88 个工具 schema（`schema_version=2.0`，39 个 CLI 命令） |
-| `~/.boss-agent` 目录 | `C:\Users\Administrator\.boss-agent`（存在 `auth` 目录） | ✅ | 仅确认目录存在，未读取任何凭据内容 |
+| `boss.exe` | `%USERPROFILE%\.local\bin\boss.exe`（`boss-agent-cli v4.1.0`） | ✅ | **已安装就绪** |
+| `boss-agent` MCP | `%USERPROFILE%\.gemini\antigravity\mcp\boss-agent` | ✅ | **已接入 Antigravity**，含 88 个工具 schema（`schema_version=2.0`，39 个 CLI 命令） |
+| `~/.boss-agent` 目录 | `%USERPROFILE%\.boss-agent`（存在 `auth` 目录） | ✅ | 仅确认目录存在，未读取任何凭据内容 |
 | BOSS 实网连通性 | **未验证**（按第一阶段只读边界未执行实时探测） | ⏸️ | 第三阶段经用户确认后执行 |
 
 ### 提前捕获的两个 Windows 实测坑
@@ -71,7 +71,7 @@ Antigravity 的 MCP 会话由 IDE 宿主托管，Web 后端（FastAPI）不能�
 ### 单一数据源（SSOT）边界
 | 数据域 | 唯一权威存储位置 | 职责 |
 | :--- | :--- | :--- |
-| BOSS 账号登录态 / 加密会话 | `C:\Users\Administrator\.boss-agent\auth` | 由 `boss-agent-cli` 自行管理与加密；FastAPI 与前端**绝不直接读取、解密或回传 Cookie/Token** |
+| BOSS 账号登录态 / 加密会话 | `%USERPROFILE%\.boss-agent\auth` | 由 `boss-agent-cli` 自行管理与加密；FastAPI 与前端**绝不直接读取、解密或回传 Cookie/Token** |
 | 岗位、企业、分析报告与缓存、收藏/忽略/待分析、任务轨迹、求职档案、系统设置 | `data/job_assistant.db`（SQLite **WAL 模式**） | 系统业务数据的唯一权威库；支持一键备份与恢复 |
 
 > 说明：如用户使用 Antigravity 中的 `boss-agent` MCP 抓取数据，由 Agent 通过 FastAPI 提供的 `/api/agent/ingest` 接口统一写入 `data/job_assistant.db`，杜绝双库状态撕裂。

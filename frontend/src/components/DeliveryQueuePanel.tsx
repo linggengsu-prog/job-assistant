@@ -13,6 +13,7 @@ import {
 import {
   api,
   formatTime,
+  IS_STATIC_DEMO,
   type DeliveryListData,
   type DeliveryRecordItem,
   type DeliveryStatus,
@@ -425,6 +426,8 @@ export function DeliveryQueuePanel({
                       <>
                         <a
                           href={api.getResumeVersionExportUrl(item.resume_version_id, 'pdf', false)}
+                          target={IS_STATIC_DEMO ? '_blank' : undefined}
+                          rel={IS_STATIC_DEMO ? 'noreferrer' : undefined}
                           className="px-2.5 py-1.5 rounded-md border inline-flex items-center gap-1"
                           style={{ borderColor: 'var(--border-default)', color: 'var(--text-secondary)' }}
                         >
@@ -433,6 +436,7 @@ export function DeliveryQueuePanel({
                         </a>
                         <a
                           href={api.getResumeVersionExportUrl(item.resume_version_id, 'docx', false)}
+                          download={IS_STATIC_DEMO ? 'tailored_resume_demo.doc' : undefined}
                           className="px-2.5 py-1.5 rounded-md border inline-flex items-center gap-1"
                           style={{ borderColor: 'var(--border-default)', color: 'var(--text-secondary)' }}
                         >

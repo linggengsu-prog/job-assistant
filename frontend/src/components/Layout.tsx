@@ -106,7 +106,7 @@ export function Layout({
                 className="text-[11px] font-mono-num"
                 style={{ color: 'var(--text-muted)' }}
               >
-                V2.0 LOCAL WORKBENCH
+                {isDemoMode ? 'V2.3 ONLINE DEMO' : 'V2.0 LOCAL WORKBENCH'}
               </div>
             </div>
           </div>
@@ -165,14 +165,20 @@ export function Layout({
           }}
         >
           <div className="flex items-center justify-between">
-            <span>数据存储</span>
+            <span>{isDemoMode ? '运行模式' : '数据存储'}</span>
             <span className="font-mono-num uppercase">
-              {health ? `SQLite ${health.sqlite_journal_mode}` : '未连接'}
+              {isDemoMode
+                ? '脱敏在线沙盒'
+                : health
+                  ? `SQLite ${health.sqlite_journal_mode}`
+                  : '未连接'}
             </span>
           </div>
           <div className="flex items-center justify-between">
-            <span>本地端口</span>
-            <span className="font-mono-num">5173 → 8000</span>
+            <span>{isDemoMode ? '数据隔离' : '本地端口'}</span>
+            <span className="font-mono-num">
+              {isDemoMode ? '100% 虚构样本' : '5173 → 8000'}
+            </span>
           </div>
         </div>
       </aside>

@@ -101,7 +101,7 @@ def main() -> None:
                 cfg.daily_recommend_last_date = orig_last_date
                 db.commit()
 
-    # 4. Verify 14/14 qualified jobs for Persona #1 are zero-shell (incl. #35 深圳智言提示词)
+    # 4. Verify 14/14 qualified jobs for Persona #1 are zero-shell (incl. #35 示例公司 A)
     r_q = client.get("/api/jobs?screen_status=qualified&page_size=50")
     assert r_q.status_code == 200 and r_q.json()["ok"]
     q_jobs = r_q.json()["data"]

@@ -11,10 +11,10 @@
   - [x] 主页直达 **BOSS 官方扫码登录入口**（`https://www.zhipin.com/web/user/`，一键弹出无代理 Chrome 窗口 + CDP 安全同步会话）
   - [x] **安全低频自动扩样器**（6 道硬护栏、默认 60 分钟/5条/20上限、仅列表不拉详情、风控自动熔断）+ **纯本地绿/黄/红「扩样风险自评灯」** + 一键套用保守值
   - [x] **每日一次 · 开机自动补跑 BOSS 最推荐**（`boss recommend --page 1`，严格一天最多 1 次、关机次日不连发补抓、今日漏斗收口与深评指令一键复制）
-  - [x] 完成第 14 个精选岗位 **#35 `B端项目运营 @ 深圳智言提示词`** 真实背调与评估（**黄灯 · 58.8 分 · 谨慎评估**：深挖出 2026-03 新设自然人独资 100 万、主业实为 AI 提示词/直播变现培训、含底薪加提成且位于宝安会展湾）→ **14 / 14 精选岗位零空壳（绿灯 6 + 黄灯 8，总库 37 条真实岗位）**
+  - [x] 完成第 14 个精选岗位 **#35 `B端项目运营 @ 示例公司 A`** 真实背调与评估（**黄灯 · 谨慎评估**，已完成三层信源风险提示）→ **14 / 14 精选岗位零空壳（绿灯 6 + 黄灯 8，总库 37 条岗位）**
   - [x] 修复 `backend/app/errors.py` 中 Pydantic v2 `ValueError` 返回 `422` 时的 JSON 序列化隐患
   - [x] [verify_daily_recommend_and_risk.py](./backend/verify_daily_recommend_and_risk.py) 全 `[PASS]`，前端 `tsc -b && vite build` 零错误（`index-DaDexuXp.js`）
-  - [x] **跨插件联动「知识整理」知识库**（[kb_sync.py](./backend/app/services/kb_sync.py)）：每天推荐最佳岗位后自动（及主页/4-Tab 抽屉一键手动）将待补齐能力与 3 步学习方法按分类写入 `knowledge-organizer/kb/`（01/03/04/06）并幂等刷新 `INDEX.md`；已通过 [verify_kb_sync.py](./backend/verify_kb_sync.py) 并为 Top 1 绿灯岗 **#22 云知声** 写入首批 2 张分类学习卡
+  - [x] **跨插件联动「知识整理」知识库**（[kb_sync.py](./backend/app/services/kb_sync.py)）：每天推荐最佳岗位后自动（及主页/4-Tab 抽屉一键手动）将待补齐能力与 3 步学习方法按分类写入 `knowledge-organizer/kb/`（01/03/04/06）并幂等刷新 `INDEX.md`；已通过 [verify_kb_sync.py](./backend/verify_kb_sync.py) 并为 Top 1 绿灯岗 **#22 示例公司 B** 写入首批 2 张分类学习卡
 - [x] **第一阶段**：技术调研、`PROJECT_PROMPT.md`、`TECHNICAL_PLAN.md`
 - [x] **第二阶段**：FastAPI + SQLite WAL + 在线热备份/恢复/导出 + 单进程常驻桌面快捷方式
 - [x] **第三阶段**：`boss login --cdp` + 绕过系统代理修复 SSL 超时
@@ -34,7 +34,7 @@
     - [verify_plan_a_multi_persona.py](./backend/verify_plan_a_multi_persona.py)
     - [verify_v15_step25.py](./backend/verify_v15_step25.py)
     - [verify_v15_step3.py](./backend/verify_v15_step3.py)
-  - [x] 已创建 V1.0 正式交付安全备份：`data/backups/job_assistant_20261220_134007_662.db`（`413,696` bytes）
+  - [x] 已创建 V1.0 正式交付安全备份：`data/backups/job_assistant_sample_backup.db`
   - [x] 桌面工作台 `http://127.0.0.1:8000` 实时在线验证通过
 
 ## 二、后续使用与 V2 可选演进

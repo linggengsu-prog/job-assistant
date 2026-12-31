@@ -83,23 +83,24 @@ def main() -> None:
     assert "整理产品资料" in minimal["jd_text"], f"lost pure JD snippet: {minimal}"
     print("[PASS] parse_boss_page_text pure-JD snippet & no-fabrication check")
 
-    # 2b. Test REAL unlogged BOSS full page sample from job #27 (领星)
-    sample_27 = Path(
-        r"C:\Users\Administrator\.gemini\antigravity\brain\6c3e20d9-6dc8-4358-ba49-1f6932f68f51\scratch\real_boss_unlogged_27.txt"
-    )
-    if sample_27.is_file():
+    # 2b. Optional local fixture check for unlogged BOSS full page (set VERIFY_UNLOGGED_SAMPLE_PATH)
+    import os
+
+    sample_27_env = os.environ.get("VERIFY_UNLOGGED_SAMPLE_PATH", "")
+    sample_27 = Path(sample_27_env) if sample_27_env else None
+    if sample_27 and sample_27.is_file():
         real_raw = sample_27.read_text(encoding="utf-8")
         r27 = parse_boss_page_text(real_raw)
         assert r27["is_login_wall"] is True, f"missed login wall: {r27}"
         assert r27["is_full_page"] is True, f"missed full page: {r27}"
         assert r27["jd_text"] == "", f"polluted jd_text from login wall: {r27['jd_text'][:200]}"
-        assert r27["company_full_name"] == "深圳市领星网络科技有限公司", r27
-        assert r27["legal_representative"] == "付博", r27
-        assert r27["work_address"] == "深圳南山区创智云城-A7栋35-36楼", r27
+        assert r27["company_full_name"], r27
+        assert r27["legal_representative"], r27
+        assert r27["work_address"], r27
         assert len(r27["warnings"]) >= 1, r27
         for redundant in ("五险", "零食", "下午茶", "团建"):
             assert redundant not in r27["welfare_tags"], f"redundant tag {redundant}: {r27['welfare_tags']}"
-        print(f"[PASS] REAL unlogged #27 page blocked from polluting JD (filtered {r27['noise_lines_removed']} noise lines)")
+        print(f"[PASS] Optional unlogged fixture blocked from polluting JD (filtered {r27['noise_lines_removed']} noise lines)")
 
     lock_path = Path.home() / ".boss-agent" / "cdp_risk_lock.json"
     lock_before = lock_path.read_text(encoding="utf-8") if lock_path.is_file() else None

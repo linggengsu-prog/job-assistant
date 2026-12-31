@@ -39,7 +39,7 @@ def main() -> None:
         assert r.status_code == 200 and r.json()["ok"] is True
         print(f"[PASS] 2. 健康检查正常：{r.json()['data']['version']}")
 
-        # 3. 定向定制上下文（针对 #22 云知声）
+        # 3. 定向定制上下文（针对 #22 示例岗位）
         r = client.get("/api/resume-versions/context/22")
         assert r.status_code == 200 and r.json()["ok"] is True
         ctx = r.json()["data"]

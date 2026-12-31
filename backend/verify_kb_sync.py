@@ -32,7 +32,7 @@ def main() -> None:
 
     client = TestClient(app)
 
-    # 3. Sync Top 1 best green-light job (#22 云知声) to KB
+    # 3. Sync Top 1 best green-light job (#22 示例公司 B) to KB
     r1 = client.post("/api/daily-recommend/sync-kb", json={"job_id": 22})
     assert r1.status_code == 200 and r1.json()["ok"], r1.text
     sr1 = r1.json()["data"]["sync_result"]

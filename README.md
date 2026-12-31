@@ -1,5 +1,6 @@
-# JOB ASSISTANT｜AI 智能求职管理系统（V2.2 作品集版）
+# JOB ASSISTANT｜AI 智能求职管理系统（V2.3 作品集版）
 
+> **在线交互预览（全脱敏沙盒，免部署即开）**：[https://linggengsu-prog.github.io/job-assistant/](https://linggengsu-prog.github.io/job-assistant/)  
 > **打破信息差 · 零编造真实性哨兵 · Word 原件原位保真改写 · 人工确认合规闭环**
 
 一个**本地优先（Local-First）**、同时支持**云端全栈脱敏在线 Demo** 的 AI 智能求职工作台。采用 **“Agent 协同为主 + 可选外接 OpenAI 兼容 API / 本地 Ollama”** 双引擎架构，把传统的“海投刷岗位”重构为**“先建优势画像 → 漏斗式排雷与公司背调 → 针对性改写简历并核验真实性 → 人工确认投递与进度跟踪”**的完整决策闭环。

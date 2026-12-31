@@ -30,7 +30,7 @@ class UserProfile(Base):
     education: Mapped[str] = mapped_column(String(120), default="本科 / 网络与新媒体")
     target_city: Mapped[str] = mapped_column(String(64), default="深圳")
     current_role: Mapped[str] = mapped_column(String(120), default="方案策划工程师")
-    current_industry: Mapped[str] = mapped_column(String(120), default="应急装备")
+    current_industry: Mapped[str] = mapped_column(String(120), default="智能硬件")
     salary_min: Mapped[int] = mapped_column(Integer, default=8000)
     salary_max: Mapped[int] = mapped_column(Integer, default=12000)
     target_directions_json: Mapped[str] = mapped_column(Text, default="[]")

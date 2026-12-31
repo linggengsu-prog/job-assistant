@@ -1,3 +1,5 @@
+import { createStaticDemoApi } from './staticDemoApi'
+
 export interface ApiEnvelope<T> {
   ok: boolean
   data: T
@@ -894,7 +896,9 @@ async function request<T>(
   return { data: json.data, meta: json.meta }
 }
 
-export const api = {
+export const IS_STATIC_DEMO = import.meta.env.VITE_STATIC_DEMO === 'true'
+
+const remoteApi = {
   health: () => request<HealthData>('/api/health').then((r) => r.data),
   bossStatus: (live = false) =>
     request<BossStatusData>(`/api/boss/status?live=${live ? 'true' : 'false'}`).then(
@@ -1344,7 +1348,12 @@ export const api = {
     request<{ deleted_id: number }>(`/api/deliveries/${deliveryId}`, {
       method: 'DELETE',
     }).then((r) => r.data),
+  getExportUrl: (format: 'json' | 'csv') => `/api/export?format=${format}`,
 }
+
+export const api: typeof remoteApi = IS_STATIC_DEMO
+  ? (createStaticDemoApi() as typeof remoteApi)
+  : remoteApi
 
 export function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`

@@ -132,7 +132,7 @@ def main() -> None:
                     "base_resume_id": created_resume_id,
                     "job_id": 22,
                     "version_name": "V2.1原位保真测试版",
-                    "target_company": "云知声",
+                    "target_company": "星云智能科技",
                     "target_role": "AI 大模型解决方案售前工程师",
                     "tailored_text": res_data["raw_text"].replace(
                         "推广手册编写：独立负责 5 类产品推广手册与客户方案讲解。",

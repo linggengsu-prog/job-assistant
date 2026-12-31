@@ -308,7 +308,7 @@ class BossCliAdapter:
                 ok=False,
                 error_code="BOSS_CLI_NOT_FOUND",
                 error_message=f"未检测到 {settings.boss_bin}，请确认已安装 boss-agent-cli 并加入 PATH",
-                recovery_action="确认 C:\\Users\\Administrator\\.local\\bin\\boss.exe 可用",
+                recovery_action="确认 ~/.local/bin/boss.exe 可用",
             )
         cmd = self._build_cmd(
             boss_path,

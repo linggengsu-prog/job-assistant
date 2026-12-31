@@ -129,8 +129,8 @@ export function DataCenter() {
             </p>
           </div>
           <a
-            href="/api/export?format=json"
-            download
+            href={api.getExportUrl('json')}
+            download="job_assistant_demo_export.json"
             className="min-h-[40px] px-4 rounded-md border text-sm font-medium flex items-center justify-center gap-1.5"
             style={{
               backgroundColor: 'var(--bg-surface-elevated)',
@@ -154,8 +154,8 @@ export function DataCenter() {
             </p>
           </div>
           <a
-            href="/api/export?format=csv"
-            download
+            href={api.getExportUrl('csv')}
+            download="job_assistant_demo_export.csv"
             className="min-h-[40px] px-4 rounded-md border text-sm font-medium flex items-center justify-center gap-1.5"
             style={{
               backgroundColor: 'var(--bg-surface-elevated)',

@@ -21,6 +21,7 @@ import {
 import {
   api,
   formatTime,
+  IS_STATIC_DEMO,
   type JobItem,
   type ResumeItem,
   type ResumeVersionDetail,
@@ -564,6 +565,7 @@ export function ResumeCenter({
                 {selectedResumeObj?.has_original_file && (
                   <a
                     href={api.getResumeOriginalDownloadUrl(selectedResumeObj.id)}
+                    download={IS_STATIC_DEMO ? 'base_resume_demo.doc' : undefined}
                     className="min-h-[34px] px-3 rounded-md border text-xs inline-flex items-center gap-1"
                     style={{ borderColor: 'var(--border-default)', color: 'var(--text-secondary)' }}
                   >
@@ -871,6 +873,7 @@ export function ResumeCenter({
                       )}
                       <a
                         href={api.getResumeVersionExportUrl(activeDetail.id, 'docx', maskPii)}
+                        download={IS_STATIC_DEMO ? 'tailored_resume_demo.doc' : undefined}
                         className="px-3 py-1.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5"
                         style={{
                           borderColor: 'var(--accent-border)',
@@ -883,6 +886,8 @@ export function ResumeCenter({
                       </a>
                       <a
                         href={api.getResumeVersionExportUrl(activeDetail.id, 'pdf', maskPii)}
+                        target={IS_STATIC_DEMO ? '_blank' : undefined}
+                        rel={IS_STATIC_DEMO ? 'noreferrer' : undefined}
                         className="px-3 py-1.5 rounded-md border text-xs font-medium inline-flex items-center gap-1.5"
                         style={{
                           borderColor: 'var(--border-default)',
@@ -1138,6 +1143,7 @@ export function ResumeCenter({
                           </a>
                           <a
                             href={api.getResumeVersionExportUrl(activeDetail.id, 'docx', maskPii)}
+                            download={IS_STATIC_DEMO ? 'tailored_resume_demo.doc' : undefined}
                             className="px-3 py-1.5 rounded font-medium inline-flex items-center gap-1"
                             style={{ backgroundColor: 'var(--accent)', color: '#04120c' }}
                           >
@@ -1146,6 +1152,8 @@ export function ResumeCenter({
                           </a>
                           <a
                             href={api.getResumeVersionExportUrl(activeDetail.id, 'pdf', maskPii)}
+                            target={IS_STATIC_DEMO ? '_blank' : undefined}
+                            rel={IS_STATIC_DEMO ? 'noreferrer' : undefined}
                             className="px-3 py-1.5 rounded border font-medium inline-flex items-center gap-1"
                             style={{
                               borderColor: 'var(--accent-border)',

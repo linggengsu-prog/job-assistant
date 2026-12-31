@@ -355,7 +355,7 @@ def init_db() -> None:
                 education="本科 / 网络与新媒体",
                 target_city="深圳",
                 current_role="方案策划工程师",
-                current_industry="应急装备",
+                current_industry="智能硬件",
                 salary_min=8000,
                 salary_max=12000,
                 target_directions_json=json.dumps(
